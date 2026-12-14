@@ -40,6 +40,7 @@ class ExecutionStepCountGrader(Grader[ExecutionStepCountArgs]):
     One execution step is one non-root observation of type GENERATION, TOOL, or AGENT. SPAN
     observations are structural grouping and excluded. This counts model calls, tool calls, and
     sub-agent invocations independently.
+    A session without any recorded execution steps is skipped.
     """
 
     args_model = ExecutionStepCountArgs
@@ -57,6 +58,8 @@ class ExecutionStepCountGrader(Grader[ExecutionStepCountArgs]):
         if isinstance(selected, Problem):
             return GradingOutput.errored("The session has no traces to count.")
         count = execution_step_count(input.traces)
+        if count == 0:
+            return GradingOutput.skipped("The session records no execution steps.")
         budget = self.args.max_steps
         return GradingOutput(
             results=[

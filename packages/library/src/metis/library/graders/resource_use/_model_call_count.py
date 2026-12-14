@@ -39,6 +39,7 @@ class ModelCallCountGrader(Grader[ModelCallCountArgs]):
 
     Counts every GENERATION observation, including retries and failed attempts. Each GENERATION
     observation is one model-call attempt.
+    A session without any recorded model calls is skipped.
     """
 
     args_model = ModelCallCountArgs
@@ -56,6 +57,8 @@ class ModelCallCountGrader(Grader[ModelCallCountArgs]):
         if isinstance(selected, Problem):
             return GradingOutput.errored("The session has no traces to count.")
         count = generation_count(input.traces)
+        if count == 0:
+            return GradingOutput.skipped("The session records no model calls.")
         budget = self.args.max_calls
         return GradingOutput(
             results=[

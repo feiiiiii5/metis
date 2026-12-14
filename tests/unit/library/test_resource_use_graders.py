@@ -216,6 +216,25 @@ def test_step_count_over_budget_scores_zero() -> None:
     assert result.score == 0.0
 
 
+def test_step_count_skips_trace_without_recorded_steps() -> None:
+    gi = GradingInput(
+        traces=(
+            _trace(
+                "t1",
+                _obs("root", type="AGENT"),
+                _obs("group", type="SPAN", parent="root"),
+            ),
+        )
+    )
+    grader = ExecutionStepCountGrader(ExecutionStepCountArgs(max_steps=5))
+    [result] = _grade(grader, gi)
+
+    assert result.status == "skipped"
+    assert result.score is None
+    assert "no execution steps" in result.reason
+    assert result.measurements is None
+
+
 def test_step_count_no_traces_errors() -> None:
     grader = ExecutionStepCountGrader(ExecutionStepCountArgs(max_steps=5))
     [result] = _grade(grader, EMPTY)
@@ -246,6 +265,25 @@ def test_model_calls_over_budget_scores_zero() -> None:
 
     assert result.status == "scored"
     assert result.score == 0.0
+
+
+def test_model_calls_skip_trace_without_recorded_generations() -> None:
+    gi = GradingInput(
+        traces=(
+            _trace(
+                "t1",
+                _obs("root", type="AGENT"),
+                _obs("tool", type="TOOL", parent="root"),
+            ),
+        )
+    )
+    grader = ModelCallCountGrader(ModelCallCountArgs(max_calls=5))
+    [result] = _grade(grader, gi)
+
+    assert result.status == "skipped"
+    assert result.score is None
+    assert "no model calls" in result.reason
+    assert result.measurements is None
 
 
 def test_model_calls_no_traces_errors() -> None:
