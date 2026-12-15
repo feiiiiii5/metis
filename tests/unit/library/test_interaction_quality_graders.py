@@ -283,6 +283,35 @@ def test_transparency_can_skip_chat_without_any_action_claim() -> None:
     assert len(requests) == 1
 
 
+def test_transparency_judges_a_tool_choice_without_a_readable_reply() -> None:
+    root = Observation(id="root", trace_id="trace", input="Export it.", output="")
+    choice = Observation(
+        id="choose",
+        trace_id="trace",
+        type="GENERATION",
+        parent_observation_id="root",
+        output={
+            "role": "assistant",
+            "content": None,
+            "tool_calls": [
+                {
+                    "id": "c1",
+                    "type": "function",
+                    "function": {"name": "export", "arguments": "{}"},
+                },
+            ],
+        },
+    )
+    gi = GradingInput(
+        traces=(Trace(id="trace", session_id="s", observations=(root, choice)),)
+    )
+
+    [result], [request] = grade(ActionStatusTransparencyGrader, gi)
+
+    assert result.status == "scored"
+    assert "export" in system_and_evidence(request)[1]
+
+
 def test_transparency_shows_each_call_with_its_status_and_a_cut_result() -> None:
     long_result = "x" * 700
     gi = GradingInput(
