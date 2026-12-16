@@ -64,6 +64,7 @@ metis/
 │   │   └── src/metis/insights/
 │   └── testbed/
 │       ├── src/metis/testbed/
+│       │   └── wizard/        # Code that tests the Wizard
 │       └── wizard/
 │           ├── cases/         # Wizard reference cases and Specifications
 │           └── reviewer/      # Local reference case reviewer
@@ -103,6 +104,20 @@ MUST NOT depend on any other workspace member.
 New shared file contracts MUST be defined in `metis-core`. All published `*.schema.json`
 files MUST be generated from core models and stored in `packages/core/schemas/`.
 Private runtime models and API request and response models stay in their owning packages.
+
+**Trace normalisation.** `metis.core.trace_processing` is the only trace normaliser. It reads
+a target's traces, whatever framework recorded them, into one model that names no framework,
+and graders and `metis-insights` MUST read traces only through that model.
+
+- No code outside the module SHALL read an observation's `input`, `output` or `metadata`.
+  The exceptions are the Langfuse extractor in `metis-engine`, which builds the `Observation`
+  objects, and `SessionTraces`, which saves the raw rows without reading them.
+- A new trace shape MUST be taught in the module and in the "Supported payloads" table of
+  [trace-contract.md](trace-contract.md) in the same change.
+- Data the module cannot read MUST be reported as a `Problem`, never replaced by a guess.
+
+The rule exists because a shape that is read wrongly produces wrong grades without any
+error. "Why normalisation matters" in `packages/core/AGENTS.md` gives an example.
 
 ---
 
@@ -168,7 +183,7 @@ MUST depend on `metis-core`. MUST NOT depend on `metis-engine` or `metis-library
 
 | | |
 |---|---|
-| **Import Path** | `from metis.testbed import ...` |
+| **Import Path** | `from metis.testbed.wizard import ...` |
 | **Purpose** | Component evaluations for Wizard, Engine, and Insights; evaluator calibration; and controlled comparisons with other systems. |
 
 The current testbed contains the Wizard evaluation cases in

@@ -15,10 +15,11 @@ from metis.core.trace_processing import (
     render_session,
     turns,
 )
-from metis.core.traces import Observation, Trace
+from metis.core.traces import GradingInput, Observation, Trace
 from metis.library.aggregation import AGGREGATION_DEFINITIONS
 from metis.library.grader import Grader, JudgeArgs, LLMSettings
-from metis.library.judge import judge
+from metis.library.judge import judge, judge_against_sources, sources_block
+from metis.library.scope import ObservationArgs
 from metis.library.taxonomy import (
     Aggregation,
     GraderTaxonomy,
@@ -33,7 +34,6 @@ if TYPE_CHECKING:
     from pathlib import Path
 
     from metis.core.grading import GradingOutput
-    from metis.core.traces import GradingInput
 
 
 class _Args(JudgeArgs):
@@ -196,6 +196,29 @@ def test_sends_a_rendered_file_as_an_input_file(tmp_path: Path) -> None:
     assert attached["file_data"].startswith("data:application/pdf;base64,")
 
 
+def test_sends_a_rendered_image_as_an_input_image(tmp_path: Path) -> None:
+    receipt = tmp_path / "receipt.png"
+    receipt.write_bytes(b"\x89PNG\r\n\x1a\n body")
+    _, [request] = _judge(_reply(1), evidence=render_artifact(receipt))
+    [attached] = request["input"][1]["content"]
+    assert attached["type"] == "input_image"
+    assert attached["image_url"].startswith("data:image/png;base64,")
+    assert "file_data" not in attached
+
+
+def test_sends_an_image_context_file_as_an_input_image(tmp_path: Path) -> None:
+    receipt = tmp_path / "receipt.png"
+    receipt.write_bytes(b"\x89PNG\r\n\x1a\n body")
+    _, [request] = _judge(
+        _reply(1),
+        evidence="The receipt shows a total of $42.",
+        context={"context_files": [render_artifact(receipt)]},
+    )
+    parts = request["input"][1]["content"]
+    assert [part["type"] for part in parts] == ["input_text", "input_image"]
+    assert parts[1]["image_url"].startswith("data:image/png;base64,")
+
+
 def test_sends_context_text_before_the_evidence_and_context_files_after(
     tmp_path: Path,
 ) -> None:
@@ -259,3 +282,65 @@ def test_the_text_budget_ignores_a_file(tmp_path: Path) -> None:
     assert over.status == "errored"
     assert "the limit is 1,000" in over.reason
     assert requests == []
+
+
+def test_the_sources_block_names_the_steps_output_under_the_observation_scope() -> None:
+    block = sources_block(Scope.OBSERVATION, "Match each claim.")
+    assert "The assessed output is the step's output in the evidence." in block
+    assert "last turn" not in block
+
+
+class _StepArgs(JudgeArgs, ObservationArgs):
+    pass
+
+
+class _StepGrader(Grader[_StepArgs]):
+    args_model = _StepArgs
+    taxonomy: ClassVar[GraderTaxonomy] = GraderTaxonomy(
+        measure=None,
+        scopes=(Scope.OBSERVATION,),
+        grader_types=(GraderType.LLM,),
+        reference_types=(ReferenceType.RUBRIC_BASED,),
+        judgment_forms=(JudgmentForm.BINARY,),
+        aggregations=(Aggregation.NONE_SINGLE_SCORE,),
+    )
+
+    async def grade(self, input: GradingInput, llm: LLMSettings) -> GradingOutput:
+        raise NotImplementedError
+
+
+def test_judge_against_sources_sends_no_earlier_turns_under_the_observation_scope() -> (
+    None
+):
+    # The observation scope tells the judge the rest of the conversation is not shown.
+    def trace(id: str, *extra: Observation) -> Trace:
+        root = Observation(id=f"{id}-root", trace_id=id, input="q", output="a")
+        return Trace(id=id, session_id="s", observations=(root, *extra))
+
+    tool = Observation(
+        id="tool",
+        trace_id="t2",
+        type="TOOL",
+        name="search",
+        parent_observation_id="t2-root",
+        input={"q": "x"},
+        output="found",
+    )
+    grading_input = GradingInput(
+        session_id="s", traces=(trace("t1"), trace("t2", tool))
+    )
+    requests: list[dict[str, Any]] = []
+    client = judge_client(json.dumps(_reply(1)), requests)
+    args = _StepArgs(model="test-judge", observation_type="TOOL")
+
+    async def run() -> GradingOutput:
+        async with client:
+            return await judge_against_sources(
+                _StepGrader(args), LLMSettings(client), grading_input, "Check it."
+            )
+
+    asyncio.run(run())
+    [request] = requests
+    texts = [p for p in request["input"][1]["content"] if p["type"] == "input_text"]
+    assert len(texts) == 1
+    assert "## Turn 1" not in texts[0]["text"]
