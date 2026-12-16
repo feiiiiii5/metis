@@ -99,17 +99,18 @@ _TOOL_MENUS = (
     "\n</tool_menus>"
 )
 
-_ONE_CALL_MENU = (
+_ONE_OBSERVATION_MENU = (
     "\n\n<tool_menus>\n"
-    'The evidence is one model call. A "Tools offered to <agent>:" line before its input '
-    "lists the tools the call was offered, followed by a description of each tool that "
-    "has one. Judge its choice against the menu of the model call that made it, never "
-    'against tools the agent may have been offered on another call. "none" means the '
-    'call was offered no tools. "not recorded" means the trace does not say which tools '
-    "were offered: work out the agent's options from the system prompt and messages in "
-    "the call's input, and do not invent tools that neither shows. An agent may also "
-    "choose its actions through structured output, with its options described in its "
-    "system prompt."
+    'The evidence is one observation. When it is a model call, a "Tools offered to '
+    '<agent>:" line before its input lists the tools the call was offered, followed by a '
+    "description of each tool that has one. Judge a choice against the menu of the model "
+    "call that made it, never against tools the agent may have been offered on another "
+    'call. "none" means the call was offered no tools. "not recorded" means the trace does '
+    "not say which tools were offered: work out the agent's options from the system prompt "
+    "and messages in the call's input. Any other observation shows no menu: work out the "
+    "options from its input and output. Do not invent tools that the evidence does not "
+    "show. An agent may also choose its actions through structured output, with its "
+    "options described in its system prompt."
     "\n</tool_menus>"
 )
 
@@ -118,18 +119,18 @@ def tool_menus_block(scope: Scope, available_tools: Sequence[str], use: str) -> 
     """How the judge reads the model calls' menus in the evidence, with the
     ``<available_tools>`` block when the setting is given, and how to use them.
 
-    At the ``observation`` scope the evidence is one model call with its own menu, from
-    ``render_observation``. At every other scope it is a transcript with a menu before each
+    At the ``observation`` scope the evidence is one observation, from
+    ``render_observation``, which shows a menu only when the observation is a model call. At every other scope it is a transcript with a menu before each
     call, from ``render_session``. The setting is the description of the agent's tools
     that the person who set up the grader gave, so the menus still decide what each call
     could choose from.
     """
-    one_call = scope == Scope.OBSERVATION
+    one_observation = scope == Scope.OBSERVATION
     setting = ""
     if available_tools:
         where = (
             "The menu in the evidence still decides"
-            if one_call
+            if one_observation
             else ("The menus in the transcript still decide")
         )
         setting = section("available_tools", available_tools) + (
@@ -137,7 +138,7 @@ def tool_menus_block(scope: Scope, available_tools: Sequence[str], use: str) -> 
             "who set up this grader gave them. Use it for what each tool does and takes. "
             f"{where} what each model call could choose from."
         )
-    menus = _ONE_CALL_MENU if one_call else _TOOL_MENUS
+    menus = _ONE_OBSERVATION_MENU if one_observation else _TOOL_MENUS
     return menus + setting + f"\n\n{use}"
 
 

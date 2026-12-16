@@ -313,44 +313,61 @@ def _evidence(request: dict) -> str:
     return "\n".join(part["text"] for part in request["input"][1]["content"])
 
 
-def test_tool_choice_judges_each_model_call_on_its_own() -> None:
+def _by_scope(
+    results: list[GraderResult], requests: list[dict]
+) -> dict[str | None, dict]:
+    """Each judge request, keyed by the scope label of its result."""
+    return {r.scope: request for r, request in zip(results, requests, strict=True)}
+
+
+def test_tool_choice_judges_each_observation_on_its_own() -> None:
     results, requests = _grade(
         _grader("ToolChoiceAppropriatenessGrader"), _session(), VERDICT
     )
-    assert [r.scope for r in results] == ["turn:2/observation:g2"]
-    assert results[0].status == "scored", results[0].reason
-    assert "Tools offered to planner: search\n" in _evidence(requests[0])
+    assert [r.scope for r in results] == [
+        "turn:1/observation:r1",
+        "turn:2/observation:r2",
+        "turn:2/observation:a2",
+        "turn:2/observation:g2",
+        "turn:2/observation:tool",
+    ]
+    assert all(r.status == "scored" for r in results), [r.reason for r in results]
+    evidence = {
+        scope: _evidence(r) for scope, r in _by_scope(results, requests).items()
+    }
+    assert "Tools offered to planner: search\n" in evidence["turn:2/observation:g2"]
+    assert "Tools offered" not in evidence["turn:2/observation:tool"]
 
 
 def test_tool_choice_judges_a_model_call_that_chose_no_tool() -> None:
-    [result], [request] = _grade(
+    results, requests = _grade(
         _grader(
             "ToolChoiceAppropriatenessGrader", available_tools=["search: Searches"]
         ),
         _answer_without_tools(),
         VERDICT,
     )
-    assert (result.status, result.score) == ("scored", 1.0)
+    assert [(r.status, r.score) for r in results] == [("scored", 1.0)] * 2
+    request = _by_scope(results, requests)["turn:1/observation:g1"]
     assert "Tools offered: search\n" in _evidence(request)
     assert "search: Searches" in request["input"][0]["content"]
 
 
-def test_tool_choice_errors_a_session_with_no_model_call() -> None:
-    [result], requests = _grade(
+def test_tool_choice_judges_a_session_with_no_tool_calls() -> None:
+    [result], [request] = _grade(
         _grader("ToolChoiceAppropriatenessGrader"), _no_tool_calls(), VERDICT
     )
-    assert result.status == "errored"
-    assert "GENERATION" in result.reason
-    assert requests == []
+    assert (result.scope, result.status) == ("turn:1/observation:r1", "scored")
+    assert "Tools offered" not in _evidence(request)
 
 
-def test_tool_choice_judges_every_observation_when_the_type_is_unset() -> None:
+def test_the_observation_type_narrows_tool_choice_to_model_calls() -> None:
     results, _ = _grade(
-        _grader("ToolChoiceAppropriatenessGrader", observation_type=None),
+        _grader("ToolChoiceAppropriatenessGrader", observation_type="GENERATION"),
         _session(),
         VERDICT,
     )
-    assert len(results) == 5
+    assert [r.scope for r in results] == ["turn:2/observation:g2"]
 
 
 def test_on_turn_3_the_judge_sees_a_menu_without_route_analysis() -> None:
@@ -361,8 +378,7 @@ def test_on_turn_3_the_judge_sees_a_menu_without_route_analysis() -> None:
         GradingInput(traces=toyapp_session()),
         VERDICT,
     )
-    by_scope = {r.scope: request for r, request in zip(results, requests, strict=True)}
-    [turn_3] = [request for scope, request in by_scope.items() if "turn:3/" in scope]
+    turn_3 = _by_scope(results, requests)["turn:3/observation:t3-coordinator"]
     evidence = _evidence(turn_3)
     assert "Tools offered to agent-turn: answer, clarify, route_rag\n" in evidence
     assert "route_analysis" not in evidence
@@ -380,10 +396,11 @@ def test_without_the_setting_the_judge_reads_each_calls_menu(name: str) -> None:
 
 
 def test_tool_choice_judges_a_model_call_whose_menu_is_not_recorded() -> None:
-    [result], [request] = _grade(
+    results, requests = _grade(
         _grader("ToolChoiceAppropriatenessGrader"), _choices_only(), VERDICT
     )
-    assert result.status == "scored", result.reason
+    assert all(r.status == "scored" for r in results), [r.reason for r in results]
+    request = _by_scope(results, requests)["turn:1/observation:g1"]
     assert "Tools offered: not recorded\n" in _evidence(request)
     assert (
         "system prompt and messages in the call's input"
