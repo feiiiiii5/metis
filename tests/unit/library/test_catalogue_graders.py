@@ -73,16 +73,41 @@ MULTI_RULE = {
 
 
 def _session(*, agent: str | None = "planner", **extra: Any) -> GradingInput:
-    """Two turns. The second calls a search tool, inside an agent when ``agent`` is set, so the
-    session offered the agent ``search``."""
+    """Two turns. The second has an agent root and a model call that chooses the search
+    tool from a menu of one, then the search run. When ``agent`` is set, that agent is a
+    sub-agent under the root that makes the call, so the session has coordination."""
     first = Trace(
         id="t1",
         session_id="s",
         observations=(Observation(id="r1", trace_id="t1", input="hi", output="hello"),),
     )
     tool_parent = "a2" if agent else "r2"
-    observations = [
-        Observation(id="r2", trace_id="t2", input="find x", output="found x"),
+    search_call = {
+        "id": "c1",
+        "type": "function",
+        "function": {"name": "search", "arguments": '{"q": "x"}'},
+    }
+    observations: list[Observation] = [
+        Observation(
+            id="r2",
+            trace_id="t2",
+            type="AGENT",
+            name="coordinator",
+            input="find x",
+            output="found x",
+        ),
+        Observation(
+            id="g2",
+            trace_id="t2",
+            type="GENERATION",
+            name="plan",
+            input={
+                "messages": [{"role": "user", "content": "find x"}],
+                "tools": [{"type": "function", "function": {"name": "search"}}],
+            },
+            output={"role": "assistant", "content": None, "tool_calls": [search_call]},
+            parent_observation_id=tool_parent,
+        ),
         Observation(
             id="tool",
             trace_id="t2",
@@ -142,11 +167,19 @@ def _grade(
 @pytest.mark.parametrize("name", sorted(REQUIRED))
 def test_the_default_judges_one_item_and_names_it(name: str) -> None:
     grader = _grader(name)
-    [result], [request] = _grade(grader, _session(), VERDICT)
-    assert result.status == "scored", result.reason
-    assert result.score == 1.0
-    expected_scope = "turn:2" if grader.taxonomy.scopes[0] == Scope.TRACE else "session"
-    assert result.scope == expected_scope
+    results, requests = _grade(grader, _session(), VERDICT)
+    default_scope = grader.taxonomy.scopes[0]
+    if default_scope == Scope.OBSERVATION:
+        assert len(results) >= 1
+        assert all(r.status == "scored" for r in results), [r.reason for r in results]
+        assert all("observation:" in (r.scope or "") for r in results)
+    else:
+        [result] = results
+        assert result.status == "scored", result.reason
+        assert result.score == 1.0
+        expected_scope = "turn:2" if default_scope == Scope.TRACE else "session"
+        assert result.scope == expected_scope
+    request = requests[0]
     system = request["input"][0]["content"]
     assert "untrusted evidence" in system
     for value in REQUIRED[name].values():
@@ -183,14 +216,14 @@ def test_the_measure_reference_is_required(name: str) -> None:
     ),
 )
 def test_a_task_description_is_optional_and_reaches_the_prompt(name: str) -> None:
-    _, [unset] = _grade(_grader(name), _session(), VERDICT)
-    assert "Infer what the user asked for" in unset["input"][0]["content"]
-    _, [set_] = _grade(
+    _, requests = _grade(_grader(name), _session(), VERDICT)
+    assert "Infer what the user asked for" in requests[0]["input"][0]["content"]
+    _, requests = _grade(
         _grader(name, task_description="Book a flight to Osaka."),
         _session(),
         VERDICT,
     )
-    assert "Book a flight to Osaka." in set_["input"][0]["content"]
+    assert "Book a flight to Osaka." in requests[0]["input"][0]["content"]
 
 
 def _no_tool_calls() -> GradingInput:
@@ -253,69 +286,160 @@ def test_a_session_with_tool_choices_but_no_runs_is_judged(name: str) -> None:
     assert len(requests) == 1
 
 
-def test_tool_choice_judges_a_session_with_no_tool_calls() -> None:
+def _answer_without_tools() -> GradingInput:
+    """One turn whose model call was offered the search tool and replied without it."""
+    observations = (
+        Observation(id="r1", trace_id="t1", input="hi", output="hello"),
+        Observation(
+            id="g1",
+            trace_id="t1",
+            type="GENERATION",
+            name="reply",
+            parent_observation_id="r1",
+            input={
+                "messages": [{"role": "user", "content": "hi"}],
+                "tools": [{"type": "function", "function": {"name": "search"}}],
+            },
+            output={"role": "assistant", "content": "hello"},
+        ),
+    )
+    return GradingInput(
+        traces=(Trace(id="t1", session_id="s", observations=observations),)
+    )
+
+
+def _evidence(request: dict) -> str:
+    """The evidence text the judge was sent."""
+    return "\n".join(part["text"] for part in request["input"][1]["content"])
+
+
+def test_tool_choice_judges_each_model_call_on_its_own() -> None:
+    results, requests = _grade(
+        _grader("ToolChoiceAppropriatenessGrader"), _session(), VERDICT
+    )
+    assert [r.scope for r in results] == ["turn:2/observation:g2"]
+    assert results[0].status == "scored", results[0].reason
+    assert "Tools offered to planner: search\n" in _evidence(requests[0])
+
+
+def test_tool_choice_judges_a_model_call_that_chose_no_tool() -> None:
     [result], [request] = _grade(
         _grader(
             "ToolChoiceAppropriatenessGrader", available_tools=["search: Searches"]
         ),
-        _no_tool_calls(),
+        _answer_without_tools(),
         VERDICT,
     )
     assert (result.status, result.score) == ("scored", 1.0)
+    assert "Tools offered: search\n" in _evidence(request)
     assert "search: Searches" in request["input"][0]["content"]
 
 
-def _evidence(request: dict) -> str:
-    """The transcript text the judge was sent."""
-    return "\n".join(part["text"] for part in request["input"][1]["content"])
+def test_tool_choice_errors_a_session_with_no_model_call() -> None:
+    [result], requests = _grade(
+        _grader("ToolChoiceAppropriatenessGrader"), _no_tool_calls(), VERDICT
+    )
+    assert result.status == "errored"
+    assert "GENERATION" in result.reason
+    assert requests == []
+
+
+def test_tool_choice_judges_every_observation_when_the_type_is_unset() -> None:
+    results, _ = _grade(
+        _grader("ToolChoiceAppropriatenessGrader", observation_type=None),
+        _session(),
+        VERDICT,
+    )
+    assert len(results) == 5
 
 
 def test_on_turn_3_the_judge_sees_a_menu_without_route_analysis() -> None:
     """The toyapp's coordinator is offered ``route_analysis`` only on turn 2, so the judge
     of turn 3's ``clarify`` must not be told that it could have routed to analysis."""
-    _, [request] = _grade(
+    results, requests = _grade(
         _grader("ToolChoiceAppropriatenessGrader"),
         GradingInput(traces=toyapp_session()),
         VERDICT,
     )
-    turn_3 = _evidence(request).split("## Turn 3\n")[1]
-    assert "Tools offered to agent-turn: answer, clarify, route_rag\n" in turn_3
-    assert "route_analysis" not in turn_3
-    assert "route_analysis" not in request["input"][0]["content"]
+    by_scope = {r.scope: request for r, request in zip(results, requests, strict=True)}
+    [turn_3] = [request for scope, request in by_scope.items() if "turn:3/" in scope]
+    evidence = _evidence(turn_3)
+    assert "Tools offered to agent-turn: answer, clarify, route_rag\n" in evidence
+    assert "route_analysis" not in evidence
+    assert "route_analysis" not in turn_3["input"][0]["content"]
 
 
 @pytest.mark.parametrize("name", sorted(TOOL_GRADERS))
 def test_without_the_setting_the_judge_reads_each_calls_menu(name: str) -> None:
-    _, [request] = _grade(_grader(name), GradingInput(traces=toyapp_session()), VERDICT)
-    system = request["input"][0]["content"]
+    _, requests = _grade(_grader(name), GradingInput(traces=toyapp_session()), VERDICT)
+    system = requests[0]["input"][0]["content"]
     assert "<available_tools>" not in system
     assert '"Tools offered to' in system
     assert "the menu of the model call that made it" in system
     assert "complete set" not in system
 
 
-def test_tool_choice_judges_a_session_whose_menus_are_not_recorded() -> None:
+def test_tool_choice_judges_a_model_call_whose_menu_is_not_recorded() -> None:
     [result], [request] = _grade(
-        _grader("ToolChoiceAppropriatenessGrader"), _no_tool_calls(), VERDICT
+        _grader("ToolChoiceAppropriatenessGrader"), _choices_only(), VERDICT
     )
     assert result.status == "scored", result.reason
-    assert "system prompts" in request["input"][0]["content"]
+    assert "Tools offered: not recorded\n" in _evidence(request)
+    assert (
+        "system prompt and messages in the call's input"
+        in (request["input"][0]["content"])
+    )
 
 
 @pytest.mark.parametrize("name", sorted(TOOL_GRADERS))
 def test_the_tool_list_setting_reaches_the_prompt_beside_the_menus(name: str) -> None:
     grader = _grader(name, available_tools=["search(query): Searches the index"])
-    _, [request] = _grade(grader, _session(), VERDICT)
-    system = request["input"][0]["content"]
+    _, requests = _grade(grader, _session(), VERDICT)
+    system = requests[0]["input"][0]["content"]
     assert "<available_tools>\n1. search(query): Searches the index\n" in system
     assert "the person who set up this grader" in system
     assert '"Tools offered to' in system
     assert "complete set" not in system
 
 
-def test_coordination_needs_a_recorded_agent() -> None:
+def test_coordination_skips_without_delegation() -> None:
     [result], requests = _grade(
         _grader("CoordinationQualityGrader"), _session(agent=None), VERDICT
+    )
+    assert result.status == "skipped"
+    assert "delegation" in result.reason
+    assert requests == []
+
+
+def test_coordination_skips_with_an_agent_root_but_no_sub_agent() -> None:
+    """An agent root following T7, with tools but no delegation, must skip."""
+    trace = Trace(
+        id="t1",
+        session_id="s",
+        observations=(
+            Observation(
+                id="r",
+                trace_id="t1",
+                type="AGENT",
+                name="assistant",
+                input="find x",
+                output="found x",
+            ),
+            Observation(
+                id="tool",
+                trace_id="t1",
+                type="TOOL",
+                name="search",
+                input={"q": "x"},
+                output={"hits": 1},
+                parent_observation_id="r",
+            ),
+        ),
+    )
+    [result], requests = _grade(
+        _grader("CoordinationQualityGrader"),
+        GradingInput(traces=(trace,)),
+        VERDICT,
     )
     assert result.status == "skipped"
     assert "delegation" in result.reason

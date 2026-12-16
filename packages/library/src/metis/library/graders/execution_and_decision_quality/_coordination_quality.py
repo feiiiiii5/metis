@@ -7,10 +7,10 @@ from typing import TYPE_CHECKING, ClassVar
 from pydantic import Field, field_validator
 
 from metis.core.grading import GradingOutput
-from metis.core.trace_processing import Problem, turns
+from metis.core.trace_processing import Handoff, Problem, turns
 from metis.library.grader import Grader, JudgeArgs
 from metis.library.judge import TaskArgs, judge, section
-from metis.library.scope import SCOPE_DEFINITIONS
+from metis.library.scope import SCOPE_DEFINITIONS, ObservationArgs
 from metis.library.taxonomy import (
     Aggregation,
     EvidenceWindow,
@@ -21,14 +21,13 @@ from metis.library.taxonomy import (
     ReferenceType,
     Scope,
 )
-from metis.library.tool_activity import tool_runs
 
 if TYPE_CHECKING:
     from metis.core.traces import GradingInput
     from metis.library.grader import LLMSettings
 
 
-class CoordinationQualityArgs(JudgeArgs, TaskArgs):
+class CoordinationQualityArgs(JudgeArgs, TaskArgs, ObservationArgs):
     """Settings for the coordination-quality assessment.
 
     ``task_description`` provides the goal context. ``coordination_requirements``
@@ -65,7 +64,7 @@ class CoordinationQualityGrader(Grader[CoordinationQualityArgs]):
     args_model = CoordinationQualityArgs
     taxonomy: ClassVar[GraderTaxonomy] = GraderTaxonomy(
         measure=Measure.COORDINATION_QUALITY,
-        scopes=(Scope.SESSION,),
+        scopes=(Scope.OBSERVATION,),
         grader_types=(GraderType.LLM,),
         reference_types=(ReferenceType.RUBRIC_BASED,),
         judgment_forms=(JudgmentForm.BINARY,),
@@ -95,7 +94,9 @@ class CoordinationQualityGrader(Grader[CoordinationQualityArgs]):
         if isinstance(selected, Problem):
             return GradingOutput.errored(selected.detail)
         if not any(
-            run.agent for turn in turns(input.traces) for run in tool_runs(turn)
+            isinstance(event, Handoff)
+            for turn in turns(input.traces)
+            for event in turn.events
         ):
             return GradingOutput.skipped(
                 "The session records no agent delegation, so there is no coordination "

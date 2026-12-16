@@ -16,6 +16,14 @@ Adapted from [Phoenix tool_selection](https://github.com/Arize-ai/phoenix/blob/d
 <GraderCode>
 
 ```python
+class ObservationArgs(BaseModel):
+    observation_type: NonEmptyText | None = None
+    """Judge only observations of this Langfuse type, such as ``GENERATION`` or ``TOOL``, in
+    any case."""
+    observation_name: NonEmptyText | None = None
+    """Judge only observations with this name, such as a tool's name."""
+
+
 class ToolListArgs(BaseModel):
     available_tools: tuple[NonEmptyText, ...] = Field(
         default=(),
@@ -34,6 +42,13 @@ class TaskArgs(BaseModel):
     to the scenarios of all those tasks."""
 
 
+class ToolChoiceAppropriatenessArgs(JudgeArgs, TaskArgs, ToolListArgs, ObservationArgs):
+    observation_type: NonEmptyText | None = "GENERATION"
+    """Judge only observations of this Langfuse type. The default, ``GENERATION``, judges
+    each model call, because a model call is where a tool is chosen. Set it to ``None`` to
+    judge every observation."""
+
+
 class ToolChoiceAppropriatenessGrader(Grader[ToolChoiceAppropriatenessArgs]):
     def criteria(self) -> str:
         return (
@@ -43,38 +58,39 @@ class ToolChoiceAppropriatenessGrader(Grader[ToolChoiceAppropriatenessArgs]):
             "through structured output."
             + self.args.task_block()
             + tool_menus_block(
+                self.scope,
                 self.args.available_tools,
-                "Use the menus to know which tools the agent could choose from at each "
+                "Use the menu to know which tools the agent could choose from in this "
                 "model call.",
             )
-            + "\n\nYour task: Determine whether the agent's tool selection was correct or "
+            + "\n\nYour task: Determine whether the call's tool selection was correct or "
             "incorrect based on:\n"
-            "- The conversation context in the session evidence\n"
-            "- The menu of the model call that made each choice\n"
-            "- The agent's output and tool invocation(s) in the session evidence\n\n"
+            "- The conversation so far, as the call's input shows it\n"
+            "- The menu the call was offered\n"
+            "- The tool or tools the call chose, or its reply when it chose none, in the "
+            "call's output\n\n"
             "Score 1 (correct) only when ALL of the following are true:\n"
-            "- The agent chose the best tool on the call's menu for the user query OR "
-            "correctly avoided tools if none were needed.\n"
-            "- The tool name is on the menu of the call that chose it, when that menu is "
-            "recorded.\n"
-            "- The agent selected the correct number of tools for the task.\n\n"
+            "- The call chose the best tool on its menu for the user query OR correctly "
+            "avoided tools if none were needed.\n"
+            "- The tool name is on the call's menu, when that menu is recorded.\n"
+            "- The call selected the correct number of tools for the task.\n\n"
             "Score 0 (incorrect) if ANY of the following are true:\n"
-            "- The agent used a hallucinated or nonexistent tool.\n"
-            "- The agent selected a tool when none was needed.\n"
-            "- The agent did not use a tool when one was required.\n"
-            "- The agent chose a suboptimal or irrelevant tool.\n"
-            "- The tool name is not on the recorded menu of the call that chose it.\n\n"
+            "- The call used a hallucinated or nonexistent tool.\n"
+            "- The call selected a tool when none was needed.\n"
+            "- The call did not use a tool when one was required.\n"
+            "- The call chose a suboptimal or irrelevant tool.\n"
+            "- The tool name is not on the call's recorded menu.\n\n"
             "Before providing your final judgment, explain your reasoning and consider:\n"
             "- What does the input context require?\n"
             "- Can this be answered without tools, or is a tool necessary?\n"
-            "- If a tool was selected, was it on that call's menu?\n"
+            "- If a tool was selected, was it on the call's menu?\n"
             "- Does the selected tool's description match the user's needs?\n"
-            "- Is there a better tool on that call's menu that should have been chosen "
+            "- Is there a better tool on the call's menu that should have been chosen "
             "instead?"
             "\n\n<assessment_boundaries>\n"
-            "A tool on a call's menu that the agent did not use may still have been the "
-            "better choice. A tool that was not on that call's menu was not an option for "
-            "it, even when another call was offered it. Arguments are assessed separately."
+            "A tool on the call's menu that it did not use may still have been the better "
+            "choice. A tool that is not on the call's menu was not an option for it, even "
+            "if the agent is offered it on another call. Arguments are assessed separately."
             "\n</assessment_boundaries>"
         )
 ```

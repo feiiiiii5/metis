@@ -85,6 +85,7 @@ class ActionChoiceAppropriatenessGrader(Grader[ActionChoiceAppropriatenessArgs])
             + self.args.task_block()
             + section("assessment_criteria", self.args.assessment_criteria)
             + tool_menus_block(
+                self.scope,
                 self.args.available_tools,
                 "Use the menus to know the alternatives the agent could have chosen at "
                 "each step.",

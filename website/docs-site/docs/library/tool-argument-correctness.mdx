@@ -53,6 +53,7 @@ class ToolArgumentCorrectnessGrader(Grader[ToolArgumentCorrectnessArgs]):
             + self.args.task_block()
             + section("argument_requirements", self.args.argument_requirements)
             + tool_menus_block(
+                self.scope,
                 self.args.available_tools,
                 "Check each submitted argument against the tool's description: the tool "
                 "name, the parameter names, and the types where the description gives "

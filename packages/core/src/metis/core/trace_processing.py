@@ -914,6 +914,11 @@ def render_observation(selected: tuple[Turn, Observation]) -> str:
     ``Input:`` and ``Output:``, and a ``[error: message]`` or ``[warning: …]`` line when
     Langfuse recorded that level on it.
 
+    A model call also shows its menu before its input, in the same lines as
+    ``render_session``: ``Tools offered to agent: name, name``, then a description of each
+    tool that has one. The menu reads ``none`` when the call was offered no tools and
+    ``not recorded`` when the call records no menu.
+
     A payload is shown as the application recorded it, ``[not recorded]`` when it is empty,
     and ``[unreadable: …]`` when it holds a media reference, which METIS does not fetch.
     """
@@ -922,8 +927,11 @@ def render_observation(selected: tuple[Turn, Observation]) -> str:
     agent = _agent_of(observation, by_id)
     kind = observation.type or "Observation"
     heading = f"## Turn {turn.index + 1}: {kind} {observation.name or '(no name)'}"
-    lines = [
-        heading + _by(agent),
+    lines = [heading + _by(agent)]
+    if isinstance(observation, GenerationObservation):
+        menu = OfferedMenu(agent=agent, tools=observation.offered_tools)
+        lines.extend(_offered_menu_lines(menu, {}, set()))
+    lines += [
         f"Input: {_observation_payload(observation, 'input')}",
         f"Output: {_observation_payload(observation, 'output')}",
     ]
