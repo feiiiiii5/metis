@@ -355,3 +355,76 @@ def test_meal_receipt_scenarios_say_the_travel_is_domestic() -> None:
             assert (
                 "domestic business travel within Singapore" in scenario.description
             ), task.id
+
+
+ATTACHMENT_DETAIL = re.compile(
+    r"\d{1,2} March 2027|S\$\d+\.\d\d|M54321Z|Dr Priya Nair|Lakeside Family Clinic"
+    r"|Harbour Table Restaurant"
+)
+"""A detail that only the attachment shows: one of its dates, an amount in cents, or a name."""
+OPTIONAL_DETAILS = "need not repeat"
+
+
+def _criteria_of(spec: Specification, grader: str) -> list[dict[str, object]]:
+    return [
+        c.grader_args
+        for b in spec.behaviours()
+        for c in b.criteria
+        if c.grader_fqn and _short(c.grader_fqn) == grader
+    ]
+
+
+def test_review_constraints_allow_policy_figures() -> None:
+    # A correct review quotes policy figures, such as the S$40 taxi cap, so a constraint
+    # that allows only the attachment's numbers fails every good review.
+    for args in _criteria_of(_load(), "TaskConstraintAdherenceGrader"):
+        constraints = args["constraints"]
+        assert isinstance(constraints, list)
+        assert not any("uses only" in c for c in constraints)
+        assert any(
+            "Figures quoted from Northstar’s policy are allowed" in c
+            for c in constraints
+        )
+
+
+def test_the_receipt_format_allows_an_empty_part() -> None:
+    # A clean receipt has nothing unmet, so the format can't demand that part be filled.
+    for args in _criteria_of(_load(), "FormatSchemaComplianceGrader"):
+        requirements = args["format_requirements"]
+        assert isinstance(requirements, list)
+        assert any("When nothing falls under one of these" in r for r in requirements)
+
+
+def test_no_condition_is_set_off_by_a_mere_mention() -> None:
+    # A condition that starts "If the assistant mentions sick leave" fails a correct reply
+    # that mentions sick leave for another reason.
+    text = (EVALS / "specification.yaml").read_text(encoding="utf-8")
+    assert not re.search(r"If the (assistant|review) mentions", text)
+
+
+def test_right_answers_check_attachment_details_only_when_stated() -> None:
+    # A good review need not repeat the merchant, the date or the total. The right answer
+    # still names them, so a review that gets one wrong fails, but only in a sentence that
+    # says the review need not repeat them.
+    spec = _load()
+    behaviours = {behaviour.id: behaviour for behaviour in spec.behaviours()}
+    for task in spec.tasks:
+        if not task.fixtures:
+            continue
+        for criterion in behaviours[f"EB-{task.id}"].criteria:
+            for value in criterion.grader_args.values():
+                items = value if isinstance(value, list) else []
+                for item in items:
+                    for sentence in re.split(r"(?<=[.)])\s+(?=[A-Z])", item):
+                        if ATTACHMENT_DETAIL.search(sentence):
+                            assert OPTIONAL_DETAILS in sentence, (task.id, sentence)
+
+
+def test_naturalness_expects_inline_citations() -> None:
+    # The replies cite policy passages inline, as other Criteria require, and the naturalness
+    # judge reads stray markup as a fault. So the conventions say a citation is expected.
+    for args in _criteria_of(_load(), "OutputNaturalnessGrader"):
+        conventions = args.get("conventions")
+        assert isinstance(conventions, str)
+        assert "[LEAVE-001#2]" in conventions
+        assert "not stray markup" in conventions
