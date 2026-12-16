@@ -84,11 +84,11 @@ Run the bundled example experiment to verify everything works end-to-end.
 
 ### The Example Experiment
 
-The directory `packages/engine/examples/http-northstar_hr_assistant-lite/` contains a small experiment definition for the bundled toy app, the Northstar HR Assistant. The personas, task descriptions, and grader selection assume that app's API. The full version of the same experiment, with three Trials for each Task, is in `http-northstar_hr_assistant-1/`.
+The directory `packages/engine/examples/http-northstar_hr_assistant-2-lite/` contains a small experiment definition for the bundled toy app, the Northstar HR Assistant. The personas, task descriptions, and grader selection assume that app's API. The full version of the same experiment, with three Trials for each Task, is in `http-northstar_hr_assistant-1/`.
 
 ```
 examples/
-└── http-northstar_hr_assistant-lite/   # Four Tasks, one Trial each, two of them upload a file
+└── http-northstar_hr_assistant-2-lite/   # Four Tasks, one Trial each, two of them upload a file
     ├── specification.yaml
     ├── toyapp-api.yaml                 # The target binding
     └── fixtures/                       # mc-01.txt, receipt-01.png
@@ -96,16 +96,16 @@ examples/
 
 ### Run It
 
-The commands below use `examples/http-northstar_hr_assistant-lite/`, which is small enough for a quick first run.
+The commands below use `examples/http-northstar_hr_assistant-2-lite/`, which is small enough for a quick first run.
 
 ```bash
-metis engine run --input-dir packages/engine/examples/http-northstar_hr_assistant-lite/
+metis engine run --input-dir packages/engine/examples/http-northstar_hr_assistant-2-lite/
 ```
 
 To run the phases separately, use `simulate` first. It prints the exact `evaluate` command for the output directory it created. `evaluate` scores the directory that you name:
 
 ```bash
-metis engine simulate --input-dir packages/engine/examples/http-northstar_hr_assistant-lite/
+metis engine simulate --input-dir packages/engine/examples/http-northstar_hr_assistant-2-lite/
 metis engine evaluate --experiment-dir evaluations/experiments/northstar-hr-assistant-lite-20260820-143000/
 ```
 
@@ -240,7 +240,7 @@ status, failure-evidence, and information-architecture rules.
 For the browser runner, set `HEADED=true` to show the browser window. The bundled example selects the HTTP runner. To use the browser runner, set `runner_factory_ref` to `metis.engine.simulation.runners.browser.BrowserRunnerFactory` and supply its credentials:
 
 ```bash
-HEADED=true metis engine simulate --input-dir packages/engine/examples/http-northstar_hr_assistant-lite/
+HEADED=true metis engine simulate --input-dir packages/engine/examples/http-northstar_hr_assistant-2-lite/
 ```
 
 ---

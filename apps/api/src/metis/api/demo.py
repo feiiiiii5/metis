@@ -4,7 +4,7 @@ The demo Target is the toy app, the Northstar HR Assistant. It has a done Interv
 Specification and Target binding, and one finished Experiment with its report. The files are
 in `demo_target/`, in the same layout as a project folder.
 `apps/api/scripts/build_demo_target.py` builds them from the engine example
-`http-northstar_hr_assistant-lite` and one Experiment of it.
+`http-northstar_hr_assistant-2-lite` and one Experiment of it.
 
 A user account gets its own copy one time, when the API makes the account. The copy is an
 ordinary Target after that, so the user can change it or delete it, and a deleted demo does not

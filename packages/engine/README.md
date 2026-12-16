@@ -26,16 +26,16 @@ Specification fields that record the models.
 
 ## Running
 
-These commands use the `http-northstar_hr_assistant-lite` example, which is small enough for a
+These commands use the `http-northstar_hr_assistant-2-lite` example, which is small enough for a
 quick first run (see its [README](examples/README.md)).
 
 ```bash
 # Run end-to-end (Simulation TUI, then evaluation progress bar)
-metis engine run --input-dir packages/engine/examples/http-northstar_hr_assistant-lite/
+metis engine run --input-dir packages/engine/examples/http-northstar_hr_assistant-2-lite/
 
 # Or run the phases separately, in this order. simulate prints the evaluate command.
 # The --experiment-dir value is the output directory that simulate created.
-metis engine simulate --input-dir packages/engine/examples/http-northstar_hr_assistant-lite/
+metis engine simulate --input-dir packages/engine/examples/http-northstar_hr_assistant-2-lite/
 metis engine evaluate --experiment-dir evaluations/experiments/northstar-hr-assistant-lite-20260820-143000/
 
 # Resume an interrupted simulation. simulate prints this exact command;
@@ -47,24 +47,24 @@ metis engine run --resume --experiment-dir evaluations/experiments/northstar-hr-
 metis engine evaluate --resume --experiment-dir evaluations/experiments/northstar-hr-assistant-lite-20260820-143000/
 
 # With the browser runner selected and its credentials set:
-HEADED=true metis engine simulate --input-dir packages/engine/examples/http-northstar_hr_assistant-lite/
+HEADED=true metis engine simulate --input-dir packages/engine/examples/http-northstar_hr_assistant-2-lite/
 
 # Verbosity controls log detail, not progress displays.
-metis engine simulate --input-dir packages/engine/examples/http-northstar_hr_assistant-lite/ -v    # INFO
-metis engine simulate --input-dir packages/engine/examples/http-northstar_hr_assistant-lite/ -vv   # DEBUG
-metis engine simulate --input-dir packages/engine/examples/http-northstar_hr_assistant-lite/ --quiet  # ERROR only
+metis engine simulate --input-dir packages/engine/examples/http-northstar_hr_assistant-2-lite/ -v    # INFO
+metis engine simulate --input-dir packages/engine/examples/http-northstar_hr_assistant-2-lite/ -vv   # DEBUG
+metis engine simulate --input-dir packages/engine/examples/http-northstar_hr_assistant-2-lite/ --quiet  # ERROR only
 
 # Disable the Simulation TUI (force linear simulation output)
-metis engine simulate --input-dir packages/engine/examples/http-northstar_hr_assistant-lite/ --no-tui
+metis engine simulate --input-dir packages/engine/examples/http-northstar_hr_assistant-2-lite/ --no-tui
 
 # Structured log files (JSON lines)
-metis engine simulate --input-dir packages/engine/examples/http-northstar_hr_assistant-lite/ --log-format json
+metis engine simulate --input-dir packages/engine/examples/http-northstar_hr_assistant-2-lite/ --log-format json
 
 # Override log directory (default: co-located with results)
-metis engine simulate --input-dir packages/engine/examples/http-northstar_hr_assistant-lite/ --log-dir /tmp/my-logs
+metis engine simulate --input-dir packages/engine/examples/http-northstar_hr_assistant-2-lite/ --log-dir /tmp/my-logs
 
 # Concurrent simulation (2 parallel browser contexts)
-metis engine simulate --input-dir packages/engine/examples/http-northstar_hr_assistant-lite/ --concurrency 2
+metis engine simulate --input-dir packages/engine/examples/http-northstar_hr_assistant-2-lite/ --concurrency 2
 
 # Custom Langfuse timeout for evaluation (default: 90s)
 metis engine evaluate --experiment-dir evaluations/experiments/northstar-hr-assistant-lite-20260820-143000/ --langfuse-timeout 120

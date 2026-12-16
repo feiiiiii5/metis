@@ -3,7 +3,7 @@
 Run it again after a new run of the example, or after the example changes:
 
     uv run python apps/api/scripts/build_demo_target.py \
-        --example packages/engine/examples/http-northstar_hr_assistant-lite \
+        --example packages/engine/examples/http-northstar_hr_assistant-2-lite \
         --experiment evaluations/experiments/northstar-hr-assistant-lite-<timestamp>
 
 The Experiment needs its report, so run `metis insights report` on it first. The script keeps

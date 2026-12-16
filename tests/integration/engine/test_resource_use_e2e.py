@@ -53,9 +53,7 @@ pytestmark = pytest.mark.skipif(
 
 # The lite example has 4 Trials. Running them 4 at a time keeps a live run well inside the
 # simulation timeout below, because one after another they can take most of it.
-_EXAMPLE_DIR = (
-    REPO_ROOT / "packages" / "engine" / "examples" / "http-northstar_hr_assistant-lite"
-)
+_EXAMPLE_DIR = REPO_ROOT / "packages/engine/examples/http-northstar_hr_assistant-2-lite"
 
 # ---------------------------------------------------------------------------
 # Helpers
