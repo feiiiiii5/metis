@@ -1083,7 +1083,7 @@ async def test_task_execution_settings_reach_worker_and_failure_records(
 
     document = Specification.load_file(
         Path(
-            "packages/engine/examples/http-northstar_hr_assistant-lite/specification.yaml"
+            "packages/engine/examples/http-northstar_hr_assistant-2-lite/specification.yaml"
         )
     ).model_dump()
     task = document["tasks"][0]

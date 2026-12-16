@@ -2,9 +2,6 @@ schema_version: 1
 id: northstar-hr-assistant-decision
 runner_factory_ref: metis.engine.simulation.runners.http.HttpRunnerFactory
 target_binding: toyapp-api.yaml
-defaults:
-  judge_model: gpt-6-luna
-  user_agent_model: gpt-6-luna
 target:
   name: Northstar HR Assistant
   users: Employees

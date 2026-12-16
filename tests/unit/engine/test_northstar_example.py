@@ -12,8 +12,8 @@ from metis.engine.simulation.types import Specification
 
 EXAMPLES = Path(__file__).resolve().parents[3] / "packages" / "engine" / "examples"
 MAIN = EXAMPLES / "http-northstar_hr_assistant-1"
-LITE = EXAMPLES / "http-northstar_hr_assistant-lite"
-DECISION = EXAMPLES / "http-northstar_hr_assistant-decision"
+LITE = EXAMPLES / "http-northstar_hr_assistant-2-lite"
+DECISION = EXAMPLES / "http-northstar_hr_assistant-4-decision"
 
 
 def _load(folder: Path) -> Specification:

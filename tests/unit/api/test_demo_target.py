@@ -22,7 +22,7 @@ APP = "Northstar HR Assistant"
 NAME = f"[DEMO] {APP}"
 EXAMPLE = (
     Path(__file__).resolve().parents[3]
-    / "packages/engine/examples/http-northstar_hr_assistant-lite"
+    / "packages/engine/examples/http-northstar_hr_assistant-2-lite"
 )
 
 MakeClient = Callable[..., TestClient]
