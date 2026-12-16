@@ -430,6 +430,7 @@ function taxonomyGrader(
       grader_types,
       reference_types: ["rubric_based"],
       judgment_forms: ["binary"],
+      evidence_windows: ["full"],
       aggregations: ["none_single_score"],
     },
   };

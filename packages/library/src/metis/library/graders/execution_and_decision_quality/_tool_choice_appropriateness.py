@@ -18,9 +18,10 @@ from metis.core.grading import GradingOutput
 from metis.core.trace_processing import Problem
 from metis.library.grader import Grader, JudgeArgs
 from metis.library.judge import TaskArgs, ToolListArgs, judge, section
-from metis.library.scope import SCOPE_DEFINITIONS
+from metis.library.scope import SCOPE_DEFINITIONS, ObservationArgs
 from metis.library.taxonomy import (
     Aggregation,
+    EvidenceWindow,
     GraderTaxonomy,
     GraderType,
     JudgmentForm,
@@ -34,7 +35,7 @@ if TYPE_CHECKING:
     from metis.library.grader import LLMSettings
 
 
-class ToolChoiceAppropriatenessArgs(JudgeArgs, TaskArgs, ToolListArgs):
+class ToolChoiceAppropriatenessArgs(JudgeArgs, TaskArgs, ToolListArgs, ObservationArgs):
     """Settings for the tool-choice appropriateness assessment.
 
     ``task_description`` provides the goal context. The tool list lets the judge assess
@@ -58,10 +59,11 @@ class ToolChoiceAppropriatenessGrader(Grader[ToolChoiceAppropriatenessArgs]):
     args_model = ToolChoiceAppropriatenessArgs
     taxonomy: ClassVar[GraderTaxonomy] = GraderTaxonomy(
         measure=Measure.TOOL_CHOICE_APPROPRIATENESS,
-        scopes=(Scope.SESSION,),
+        scopes=(Scope.OBSERVATION,),
         grader_types=(GraderType.LLM,),
         reference_types=(ReferenceType.RUBRIC_BASED,),
         judgment_forms=(JudgmentForm.BINARY,),
+        evidence_windows=(EvidenceWindow.FULL,),
         aggregations=(Aggregation.NONE_SINGLE_SCORE,),
     )
 
