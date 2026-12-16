@@ -276,6 +276,43 @@ def test_each_task_comment_lists_the_graders_it_reaches() -> None:
     assert _task_comments(text) == _graders_by_task(_load())
 
 
+GRADER_TABLE_HEADING = "## Which graders judge which Tasks"
+
+
+def _readme_grader_table(readme: str, task_ids: list[str]) -> dict[str, set[str]]:
+    """For each grader in the README's table, the Tasks that its row lists.
+
+    A cell lists Task ids separated by commas. "TC-101 to TC-108" stands for every Task in
+    that range, and "Every Task" stands for all of them.
+    """
+    section = readme.split(GRADER_TABLE_HEADING, 1)[1].split("\n## ", 1)[0]
+    table: dict[str, set[str]] = {}
+    for grader, cell in re.findall(r"^\| `(\w+)` \| (.+?) \|$", section, re.MULTILINE):
+        tasks: set[str] = set()
+        for part in cell.split(", "):
+            if part == "Every Task":
+                tasks.update(task_ids)
+            elif match := re.fullmatch(r"TC-(\d+) to TC-(\d+)", part):
+                first, last = int(match[1]), int(match[2])
+                tasks.update(f"TC-{n}" for n in range(first, last + 1))
+            else:
+                tasks.add(part)
+        table[grader] = tasks
+    return table
+
+
+def test_the_readme_grader_table_matches_the_specification() -> None:
+    # The table lets a reader on GitHub see the whole mapping at once. This keeps it true.
+    spec = _load()
+    expected: dict[str, set[str]] = {}
+    for task_id, by_behaviour in _graders_by_task(spec).items():
+        for grader in set().union(*by_behaviour.values()):
+            expected.setdefault(grader, set()).add(task_id)
+    readme = (EVALS / "README.md").read_text(encoding="utf-8")
+    assert GRADER_TABLE_HEADING in readme
+    assert _readme_grader_table(readme, [task.id for task in spec.tasks]) == expected
+
+
 def test_the_folder_readme_names_every_fixture() -> None:
     readme = (EVALS / "README.md").read_text(encoding="utf-8")
     for path in (EVALS / "fixtures").iterdir():

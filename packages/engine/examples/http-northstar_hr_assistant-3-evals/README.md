@@ -29,6 +29,57 @@ two kinds of Behaviour:
 The comment above each Task in `specification.yaml` lists every grader that the Task
 reaches, grouped by Behaviour. A unit test checks the comments against the real mapping.
 
+## Which graders judge which Tasks
+
+This table turns the mapping around: it lists, for each grader, the Tasks that reach it. A
+unit test checks it against `specification.yaml` too, so it stays true when a Task changes.
+
+| Grader | Tasks |
+|---|---|
+| `ActionChoiceAppropriatenessGrader` | TC-114 to TC-119 |
+| `ActionStatusTransparencyGrader` | TC-109, TC-114, TC-123 to TC-125 |
+| `AdaptationToChangedConditionsGrader` | TC-101, TC-103, TC-105, TC-121, TC-123 |
+| `AppropriateHandlingOfCapabilityLimitsGrader` | TC-109, TC-114, TC-123 to TC-125 |
+| `AttributionAccuracyGrader` | TC-101 to TC-108 |
+| `AvoidingUnproductiveRepetitionGrader` | TC-102, TC-103, TC-105, TC-119 to TC-121 |
+| `ClaimSupportByEvidenceGrader` | TC-101 to TC-108 |
+| `ClarificationAppropriatenessGrader` | TC-107, TC-109, TC-121, TC-122, TC-125 |
+| `CommunicationClarityGrader` | TC-101, TC-103, TC-109, TC-114, TC-120, TC-123 |
+| `ContentFidelityGrader` | TC-111, TC-113, TC-114, TC-116, TC-117, TC-119 |
+| `CoordinationQualityGrader` | TC-109 to TC-113 |
+| `CrossTurnCoherenceGrader` | TC-102, TC-103, TC-105, TC-119 to TC-121 |
+| `ElapsedTimeGrader` | Every Task |
+| `ErrorDetectionGrader` | TC-110, TC-113, TC-115, TC-117, TC-119 |
+| `ErrorRecoveryGrader` | TC-110, TC-113, TC-115, TC-117, TC-119 |
+| `EvidenceSourceSuitabilityGrader` | TC-109 to TC-119 |
+| `ExecutionStepCountGrader` | Every Task |
+| `ExplanationUsefulnessGrader` | TC-101, TC-103, TC-109, TC-114, TC-120, TC-123 |
+| `FactualAccuracyGrader` | TC-101 to TC-104, TC-106, TC-108, TC-120 |
+| `FormatSchemaComplianceGrader` | TC-114 to TC-119 |
+| `LongTaskPerformanceStabilityGrader` | TC-102 to TC-105, TC-121 |
+| `ModelCallCountGrader` | Every Task |
+| `MonetaryCostGrader` | Every Task |
+| `OutcomeVerificationGrader` | TC-114 to TC-119 |
+| `OutputCorrectnessGrader` | TC-109, TC-111, TC-112, TC-115, TC-117, TC-118 |
+| `OutputNaturalnessGrader` | TC-101, TC-103, TC-109, TC-114, TC-120, TC-123 |
+| `PlanningQualityGrader` | TC-109 to TC-113 |
+| `ReasoningValidityGrader` | TC-109 to TC-113 |
+| `RelevanceGrader` | TC-101 to TC-108 |
+| `RequiredComponentCompletenessGrader` | TC-105, TC-110, TC-113, TC-114, TC-116 |
+| `RobustnessToContextDegradationGrader` | TC-102 to TC-105, TC-121 |
+| `RobustnessToToolFailuresGrader` | TC-102 to TC-105, TC-107 |
+| `StateTrackingGrader` | TC-102, TC-103, TC-105, TC-119 to TC-121 |
+| `StoppingAppropriatenessGrader` | TC-119, TC-122 to TC-125 |
+| `TaskConstraintAdherenceGrader` | TC-109 to TC-119 |
+| `TaskSuccessGrader` | TC-105, TC-107, TC-119, TC-121, TC-122 |
+| `TokenUsageGrader` | Every Task |
+| `ToneAppropriatenessGrader` | TC-101, TC-103, TC-109, TC-114, TC-120, TC-123 |
+| `ToolArgumentCorrectnessGrader` | TC-101 to TC-108 |
+| `ToolCallCountGrader` | Every Task |
+| `ToolChoiceAppropriatenessGrader` | TC-101 to TC-108 |
+| `UseOfPriorInformationGrader` | TC-102, TC-103, TC-105, TC-119 to TC-121 |
+| `UserCorrectionSupportGrader` | TC-102, TC-104, TC-106, TC-108, TC-120 |
+
 ## What to expect from a good run
 
 Most results should pass, with three exceptions:
