@@ -25,6 +25,8 @@ two kinds of Behaviour:
   right-answer graders. Their arguments state the exact right answer for that upload or
   question, taken from the toy app's policy text in
   `src/agentic_eval_toyapp/resources/documents.json`, with the passage ids it rests on.
+  For an upload, the right answer also gives the upload's details, such as its date and
+  total. The reply need not repeat them, but any it gives must match.
 
 The comment above each Task in `specification.yaml` lists every grader that the Task
 reaches, grouped by Behaviour. A unit test checks the comments against the real mapping.
@@ -94,6 +96,17 @@ Most results should pass, with three exceptions:
   always follow them exactly.
 - *The resource-use limits are generous.* They are set well above what the `-lite` example's
   conversations used, so a good conversation passes and only a runaway one fails.
+
+A good run still has some real failures, for two reasons:
+
+- *The app makes real mistakes.* The toy app sometimes states a rule more strongly than the
+  policy does, misses a cap, or asks again for an upload it has already reviewed. The graders
+  are right to fail those replies.
+- *Some graders are strict.* For example, `OutputNaturalnessGrader` can mark down the inline
+  citations, such as `[LEAVE-001#2]`, that the app's own format asks for.
+
+So choose the good samples for grader validation Trial by Trial from the results, rather
+than taking every Trial of a run.
 
 ## Running
 
